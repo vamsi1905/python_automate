@@ -6,6 +6,7 @@ Interactive menu for educators and students
 
 import os
 import sys
+import unicodedata
 from datetime import datetime
 
 def clear_screen():
@@ -20,6 +21,12 @@ def print_header():
     print(" " * 10 + "Educational Tools for Teachers & Students")
     print("=" * 60)
     print()
+
+def safe_filename(text):
+    """Keep letters of any language, digits, - and _ so any name can be saved"""
+    kept = "".join(c for c in text.strip().replace(" ", "_")
+                   if c in "-_" or unicodedata.category(c)[0] in "LMN")
+    return kept or "student"
 
 def generate_certificate(student_name, game_name):
     """Generate a completion certificate"""
@@ -46,8 +53,8 @@ def generate_certificate(student_name, game_name):
     """
 
     # Save to file
-    filename = f"certificate_{student_name.replace(' ', '_')}_{game_name.replace(' ', '_')}.txt"
-    with open(filename, 'w') as f:
+    filename = f"certificate_{safe_filename(student_name)}_{safe_filename(game_name)}.txt"
+    with open(filename, 'w', encoding='utf-8') as f:
         f.write(certificate)
 
     print(certificate)
@@ -85,6 +92,12 @@ def show_game_overview():
             "difficulty": "Advanced",
             "time": "60-90 min",
             "concepts": "Physics, AI, Competitive Gameplay"
+        },
+        6: {
+            "name": "Voice Math Quiz",
+            "difficulty": "All levels",
+            "time": "45-60 min",
+            "concepts": "Asking Questions, Random Numbers, Checking Answers"
         }
     }
 
@@ -121,13 +134,13 @@ def create_class_roster():
 
     # Save roster
     filename = f"class_roster_{datetime.now().strftime('%Y%m%d')}.txt"
-    with open(filename, 'w') as f:
+    with open(filename, 'w', encoding='utf-8') as f:
         f.write("SCRATCH 3 GAMES - CLASS ROSTER\n")
         f.write(f"Created: {datetime.now().strftime('%B %d, %Y')}\n")
         f.write("=" * 60 + "\n\n")
         for student in roster:
             f.write(f"Student: {student['name']}\n")
-            f.write(f"Games Completed: {len(student['games_completed'])}/5\n")
+            f.write(f"Games Completed: {len(student['games_completed'])}/6\n")
             f.write("-" * 40 + "\n")
 
     print(f"\nRoster created successfully!")
@@ -140,7 +153,8 @@ def generate_worksheet(game_number):
         2: "Catch Game",
         3: "Maze Game",
         4: "Clicker Game",
-        5: "Pong Game"
+        5: "Pong Game",
+        6: "Voice Math Quiz"
     }
 
     if game_number not in games:
@@ -204,7 +218,7 @@ ____________________________________________________________
     """
 
     filename = f"worksheet_{game_name.replace(' ', '_')}.txt"
-    with open(filename, 'w') as f:
+    with open(filename, 'w', encoding='utf-8') as f:
         f.write(worksheet)
 
     print(worksheet)
@@ -273,6 +287,9 @@ def show_scratch_concepts():
 
 def main():
     """Main menu loop"""
+    # Windows consoles that are not UTF-8 would otherwise crash on the boxes
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
     while True:
         print_header()
         print("MAIN MENU:")
@@ -296,13 +313,14 @@ def main():
             student_name = input("Enter student name: ")
             print("\nWhich game did they complete?")
             show_game_overview()
-            game_num = input("\nEnter game number (1-5): ")
+            game_num = input("\nEnter game number (1-6): ")
             games = {
                 "1": "Chase Game",
                 "2": "Catch Game",
                 "3": "Maze Game",
                 "4": "Clicker Game",
-                "5": "Pong Game"
+                "5": "Pong Game",
+                "6": "Voice Math Quiz"
             }
             if game_num in games:
                 print_header()
@@ -320,7 +338,7 @@ def main():
             print_header()
             print("Generate worksheet for which game?")
             show_game_overview()
-            game_num = input("\nEnter game number (1-5): ")
+            game_num = input("\nEnter game number (1-6): ")
             try:
                 game_num = int(game_num)
                 print_header()

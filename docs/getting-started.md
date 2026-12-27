@@ -84,6 +84,8 @@ Scratch is a **free** visual programming language developed by MIT. Instead of t
    ↓
 5. Pong Game (Advanced)
    ↓
+6. Mittens the Math Cat: play it, then build your own quiz
+   ↓
 Create Your Own Game!
 ```
 
@@ -94,8 +96,9 @@ Create Your Own Game!
 - **Maze Game:** 45-60 minutes
 - **Clicker Game:** 60-75 minutes
 - **Pong Game:** 60-90 minutes
+- **Math Quiz:** 45-60 minutes
 
-**Total Time:** 4-6 hours of instruction
+**Total Time:** 5-7 hours of instruction
 
 ## What You'll Learn
 

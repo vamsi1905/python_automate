@@ -6,7 +6,18 @@ Track which students have completed which games
 
 import json
 import os
+import sys
 from datetime import datetime
+
+GAMES = {
+    "1": "Chase Game",
+    "2": "Catch Game",
+    "3": "Maze Game",
+    "4": "Clicker Game",
+    "5": "Pong Game",
+    "6": "Voice Math Quiz",
+}
+
 
 class ProgressTracker:
     def __init__(self, filename='student_progress.json'):
@@ -16,27 +27,54 @@ class ProgressTracker:
     def load_data(self):
         """Load existing progress data or create new"""
         if os.path.exists(self.filename):
-            with open(self.filename, 'r') as f:
-                return json.load(f)
-        return {
-            "students": {},
-            "games": {
-                "1": "Chase Game",
-                "2": "Catch Game",
-                "3": "Maze Game",
-                "4": "Clicker Game",
-                "5": "Pong Game"
-            }
-        }
+            try:
+                with open(self.filename, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+            except json.JSONDecodeError as error:
+                raise SystemExit(
+                    f"{self.filename} is damaged and was left untouched ({error}). "
+                    "Rename it or restore a copy, then try again."
+                )
+            # Files saved before a game was added pick it up here
+            data["games"] = {**GAMES, **data.get("games", {})}
+            data.setdefault("students", {})
+            for student in data["students"].values():
+                if student.get("current_game") == "All Complete!":
+                    student["current_game"] = self.next_game(student, data["games"])
+            return data
+        return {"students": {}, "games": dict(GAMES)}
+
+    @staticmethod
+    def next_game(student, games):
+        """First game the student has not completed yet"""
+        for number in sorted(games, key=int):
+            if number not in student["completed_games"]:
+                return number
+        return "All Complete!"
+
+    def describe_current(self, student):
+        """Name of the student's current game, for reports"""
+        current = student["current_game"]
+        if current in self.data["games"]:
+            return f"{current}. {self.data['games'][current]}"
+        return current or "Not started"
 
     def save_data(self):
         """Save progress data to file"""
-        with open(self.filename, 'w') as f:
-            json.dump(self.data, f, indent=2)
+        # Write a new file, then swap it in, so a crash cannot damage the old one
+        temporary = f"{self.filename}.tmp"
+        with open(temporary, 'w', encoding='utf-8') as f:
+            json.dump(self.data, f, indent=2, ensure_ascii=False)
+        os.replace(temporary, self.filename)
         print(f"Progress saved to {self.filename}")
 
     def add_student(self, name):
         """Add a new student"""
+        name = name.strip()
+        if not name:
+            print("Please enter a name.")
+            return False
+
         if name in self.data["students"]:
             print(f"Student {name} already exists!")
             return False
@@ -67,12 +105,8 @@ class ProgressTracker:
             "completion_date": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         }
 
-        # Update current game to next one
-        next_game = str(int(game_number) + 1)
-        if next_game in self.data["games"]:
-            self.data["students"][student_name]["current_game"] = next_game
-        else:
-            self.data["students"][student_name]["current_game"] = "All Complete!"
+        student = self.data["students"][student_name]
+        student["current_game"] = self.next_game(student, self.data["games"])
 
         self.save_data()
         print(f"{student_name} completed {game_name}!")
@@ -89,12 +123,12 @@ class ProgressTracker:
         print(f"PROGRESS REPORT: {student_name}")
         print("=" * 60)
         print(f"Enrolled: {student['added_date']}")
-        print(f"Games Completed: {len(student['completed_games'])}/5")
-        print(f"Current Game: {student['current_game'] or 'Not started'}")
+        print(f"Games Completed: {len(student['completed_games'])}/{len(self.data['games'])}")
+        print(f"Current Game: {self.describe_current(student)}")
 
         if student["completed_games"]:
             print("\nCompleted Games:")
-            for game_num in sorted(student["completed_games"].keys()):
+            for game_num in sorted(student["completed_games"], key=int):
                 game = student["completed_games"][game_num]
                 print(f"  ✓ {game['game_name']} - {game['completion_date']}")
 
@@ -116,9 +150,10 @@ class ProgressTracker:
 
         for name, data in sorted(self.data["students"].items()):
             completed = len(data["completed_games"])
-            current = data["current_game"] or "Not started"
-            progress_bar = self.create_progress_bar(completed, 5)
-            print(f"{name:30} {progress_bar} {completed}/5 | Current: {current}")
+            current = self.describe_current(data)
+            total = len(self.data["games"])
+            progress_bar = self.create_progress_bar(completed, total)
+            print(f"{name:30} {progress_bar} {completed}/{total} | Current: {current}")
 
         print("=" * 60 + "\n")
 
@@ -144,7 +179,7 @@ class ProgressTracker:
         if filename is None:
             filename = f"progress_report_{datetime.now().strftime('%Y%m%d')}.txt"
 
-        with open(filename, 'w') as f:
+        with open(filename, 'w', encoding='utf-8') as f:
             f.write("SCRATCH 3 GAMES - PROGRESS REPORT\n")
             f.write(f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
             f.write("=" * 60 + "\n\n")
@@ -152,12 +187,12 @@ class ProgressTracker:
             for name, data in sorted(self.data["students"].items()):
                 f.write(f"Student: {name}\n")
                 f.write(f"Enrolled: {data['added_date']}\n")
-                f.write(f"Progress: {len(data['completed_games'])}/5 games\n")
-                f.write(f"Current: {data['current_game'] or 'Not started'}\n")
+                f.write(f"Progress: {len(data['completed_games'])}/{len(self.data['games'])} games\n")
+                f.write(f"Current: {self.describe_current(data)}\n")
 
                 if data["completed_games"]:
                     f.write("\nCompleted:\n")
-                    for game_num in sorted(data["completed_games"].keys()):
+                    for game_num in sorted(data["completed_games"], key=int):
                         game = data["completed_games"][game_num]
                         f.write(f"  • {game['game_name']} ({game['completion_date']})\n")
 
@@ -171,6 +206,9 @@ class ProgressTracker:
 
 def main():
     """Main interactive menu"""
+    # Windows consoles that are not UTF-8 would otherwise crash on the bar
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
     tracker = ProgressTracker()
 
     while True:
@@ -189,19 +227,19 @@ def main():
         choice = input("Enter choice (1-7): ")
 
         if choice == '1':
-            name = input("Enter student name: ")
+            name = input("Enter student name: ").strip()
             tracker.add_student(name)
 
         elif choice == '2':
-            name = input("Enter student name: ")
+            name = input("Enter student name: ").strip()
             print("\nGames:")
             for num, game in tracker.data["games"].items():
                 print(f"  {num}. {game}")
-            game_num = input("Enter game number (1-5): ")
+            game_num = input(f"Enter game number (1-{len(tracker.data['games'])}): ")
             tracker.mark_game_complete(name, game_num)
 
         elif choice == '3':
-            name = input("Enter student name: ")
+            name = input("Enter student name: ").strip()
             tracker.show_student_progress(name)
             input("Press Enter to continue...")
 
@@ -210,7 +248,7 @@ def main():
             input("Press Enter to continue...")
 
         elif choice == '5':
-            name = input("Enter student name: ")
+            name = input("Enter student name: ").strip()
             note = input("Enter note: ")
             tracker.add_note(name, note)
 

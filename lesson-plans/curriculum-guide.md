@@ -95,7 +95,7 @@ By completing this curriculum, students will be able to:
 - Game balancing
 
 **Standards Alignment:**
-- CSTA K-12 CS Standards: 1B-AP-12, 2-AP-11, 2-AP-13
+- CSTA K-12 CS Standards: 2-AP-11, 2-AP-13
 - CCSS Math: Operations and Algebraic Thinking
 
 ### Unit 5: Physics and AI (1-2 sessions)
@@ -110,7 +110,23 @@ By completing this curriculum, students will be able to:
 - Competitive gameplay
 
 **Standards Alignment:**
-- CSTA K-12 CS Standards: 2-AP-11, 2-AP-13, 2-AP-16
+- CSTA K-12 CS Standards: 2-AP-11, 2-AP-12, 2-AP-13
+
+### Unit 6: Questions and Answers (1 session)
+**Game:** Mittens the Math Cat (voice quiz)
+**Age:** 8+
+**Time:** 50-75 minutes
+
+**Key Concepts:**
+- The ask, listen, check, reply loop
+- Building questions from random numbers
+- Typed and spoken input
+- Helpful feedback
+
+**Standards Alignment:**
+- CSTA K-12 CS Standards: 1B-AP-09, 1B-AP-10, 1B-AP-15
+
+This unit works after Unit 2, or on its own as a short session.
 
 ## Suggested Pacing
 
@@ -309,9 +325,9 @@ Students remix each other's games:
 - **1B-AP-10:** Create programs with loops and events
 - **1B-AP-11:** Decompose problems into sub-problems
 - **1B-AP-15:** Test and refine programs
-- **2-AP-11:** Create procedures with parameters
+- **2-AP-11:** Create clearly named variables and perform operations on their values
+- **2-AP-12:** Design and iteratively develop programs that combine control structures
 - **2-AP-13:** Decompose problems into manageable sub-problems
-- **2-AP-16:** Design and iteratively develop programs
 
 ### ISTE Standards for Students
 - **1.6 Creative Communicator:** Create original works
