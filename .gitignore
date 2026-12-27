@@ -1,0 +1,12 @@
+# Made by the scripts. These hold pupils' names, so they must not be shared.
+student_progress.json
+student_progress.json.tmp
+certificate_*.txt
+class_roster_*.txt
+progress_report_*.txt
+worksheet_*.txt
+
+__pycache__/
+node_modules/
+test-results/
+playwright-report/

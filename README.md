@@ -4,7 +4,7 @@ A comprehensive collection of Scratch 3 game tutorials designed to teach kids pr
 
 ## Overview
 
-This project provides step-by-step tutorials for creating 5 different games in Scratch 3, each teaching fundamental programming concepts. Perfect for kids aged 8-14 who want to learn coding!
+This project provides step-by-step tutorials for creating 5 different games in Scratch 3, each teaching fundamental programming concepts, plus a talking math quiz that runs in the browser. Perfect for kids aged 8-14 who want to learn coding!
 
 ## Games Included
 
@@ -42,6 +42,12 @@ This project provides step-by-step tutorials for creating 5 different games in S
 - Score tracking
 - Computer opponent
 
+### 6. Mittens the Math Cat (All levels)
+**Concepts taught:** Asking questions, random numbers, checking answers
+- A ready-made quiz to play: open `games/06-voice-math-quiz/index.html`
+- Answer out loud (Chrome or Edge) or by typing (any browser)
+- The lesson plan shows students how to build their own version in Scratch
+
 ## Project Structure
 
 ```
@@ -51,7 +57,8 @@ scratch-games/
 │   ├── 02-catch-game/
 │   ├── 03-maze-game/
 │   ├── 04-clicker-game/
-│   └── 05-pong-game/
+│   ├── 05-pong-game/
+│   └── 06-voice-math-quiz/ # Browser app: open index.html
 ├── lesson-plans/           # Educator guides and lesson plans
 ├── assets/                 # Shared sprites and backgrounds
 ├── scripts/               # Python helper scripts
@@ -65,7 +72,6 @@ scratch-games/
 2. Work through each game in order
 3. Each tutorial includes:
    - Step-by-step instructions
-   - Screenshots and diagrams
    - Code blocks to use
    - Challenges to extend the game
 
@@ -93,12 +99,23 @@ scratch-games/
 ## Python Helper Scripts
 
 This project includes Python scripts to:
-- Generate project templates
 - Create printable worksheets
 - Track student progress
 - Generate certificate of completion
 
 Run: `python scripts/menu.py` to access the helper tools
+
+The files they create hold students' names, so git is set to ignore them. Keep them off shared folders.
+
+## Running the Tests
+
+```bash
+python -m unittest discover -s tests    # helper scripts
+node --test tests/quiz-core.test.js     # quiz logic
+npm ci && npx playwright install chromium && npm run test:page   # the quiz page
+```
+
+The Scratch code in the tutorials has no automatic tests.
 
 ## Learning Path
 

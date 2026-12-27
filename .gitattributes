@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.sb3 binary
+*.png binary
+*.wav binary

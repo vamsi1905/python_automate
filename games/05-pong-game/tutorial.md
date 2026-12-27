@@ -83,7 +83,7 @@ end
 
 ```
 When [green flag] clicked
-set [Ball X Speed v] to (pick random (-5) to (5))
+set [Ball X Speed v] to (((pick random (0) to (1)) * (10)) - (5))
 set [Ball Y Speed v] to (pick random (-3) to (3))
 go to x: (0) y: (0)
 ```
@@ -92,7 +92,7 @@ go to x: (0) y: (0)
 
 ```
 When [green flag] clicked
-set [Ball X Speed v] to (pick random (-5) to (5))
+set [Ball X Speed v] to (((pick random (0) to (1)) * (10)) - (5))
 set [Ball Y Speed v] to (pick random (-3) to (3))
 go to x: (0) y: (0)
 forever
@@ -104,7 +104,8 @@ end
 **What This Does:**
 - Ball starts at center
 - Moves based on X and Y speed variables
-- Random starting direction
+- X speed starts at 5 or -5, picked at random: (0 or 1) x 10 - 5
+- It is never 0, so the ball always heads for a paddle
 
 4. **Test It!** Ball should move in a straight line
 
@@ -137,8 +138,7 @@ end
 When [green flag] clicked
 forever
   if <touching [Paddle v]?> then
-    set [Ball X Speed v] to ((Ball X Speed) * (-1))
-    change [Ball X Speed v] by (pick random (-2) to (2))
+    set [Ball X Speed v] to (pick random (4) to (7))
     set [Ball Y Speed v] to ((mouse y) - (y position))
     set [Ball Y Speed v] to ((Ball Y Speed) / (10))
     play sound [Boing v] until done
@@ -147,8 +147,8 @@ end
 ```
 
 **What This Does:**
-- Reverses X direction when hitting paddle
-- Adds randomness to X speed
+- Sends the ball back to the right (positive X speed) at a random speed
+- Always positive, so the ball cannot get stuck inside the paddle
 - Y speed depends on where paddle hit (spin effect!)
 - Divides by 10 to keep speed reasonable
 
@@ -237,14 +237,13 @@ end
 When [green flag] clicked
 forever
   if <touching [Computer Paddle v]?> then
-    set [Ball X Speed v] to ((Ball X Speed) * (-1))
-    change [Ball X Speed v] by (pick random (-2) to (2))
+    set [Ball X Speed v] to (pick random (-7) to (-4))
     play sound [Boing v] until done
   end
 end
 ```
 
-Similar to player paddle collision!
+Similar to the player paddle, but the X speed is negative, so the ball goes back to the left!
 
 ### Part 9: Add Win Condition
 
@@ -314,7 +313,7 @@ end
 **Script 1: Movement**
 ```
 When [green flag] clicked
-set [Ball X Speed v] to (pick random (-5) to (5))
+set [Ball X Speed v] to (((pick random (0) to (1)) * (10)) - (5))
 set [Ball Y Speed v] to (pick random (-3) to (3))
 go to x: (0) y: (0)
 forever
@@ -339,8 +338,7 @@ end
 When [green flag] clicked
 forever
   if <touching [Paddle v]?> then
-    set [Ball X Speed v] to ((Ball X Speed) * (-1))
-    change [Ball X Speed v] by (pick random (-2) to (2))
+    set [Ball X Speed v] to (pick random (4) to (7))
     set [Ball Y Speed v] to ((mouse y) - (y position))
     set [Ball Y Speed v] to ((Ball Y Speed) / (10))
     play sound [Boing v] until done
@@ -353,8 +351,7 @@ end
 When [green flag] clicked
 forever
   if <touching [Computer Paddle v]?> then
-    set [Ball X Speed v] to ((Ball X Speed) * (-1))
-    change [Ball X Speed v] by (pick random (-2) to (2))
+    set [Ball X Speed v] to (pick random (-7) to (-4))
     play sound [Boing v] until done
   end
 end
@@ -392,7 +389,7 @@ end
 ## Challenges to Try
 
 ### Easy Challenges
-1. Change AI difficulty (change y by 3 for harder, 5 for easier)
+1. Change AI difficulty (change y by 3 for easier, 5 for harder)
 2. Adjust win score (first to 5, or 20)
 3. Add background music
 4. Change ball and paddle colors
@@ -438,7 +435,8 @@ end
 - Both combine for diagonal movement
 
 ### Reflection
-- Multiplying by -1 reverses direction
+- Multiplying by -1 reverses direction (the top and bottom walls do this)
+- The paddles set a new speed with the right sign instead: + goes right, - goes left
 - `set to (speed * -1)` = bounce
 
 ### Spin
@@ -451,17 +449,11 @@ end
 **Ball goes through paddle?**
 - Paddle might be too thin (make wider)
 - Ball speed might be too high (reduce to 3-5)
-- Add `wait (0.02) seconds` in ball's paddle collision to prevent double-hit
 
 **Ball gets stuck in paddle?**
-- Add this after reversing speed:
-  ```
-  if <(Ball X Speed) > [0]> then
-    set x to (230)
-  else
-    set x to (-230)
-  end
-  ```
+- Check the sign in each collision script
+- Touching **Paddle** needs a positive X speed (goes right)
+- Touching **Computer Paddle** needs a negative X speed (goes left)
 
 **Computer too hard/easy?**
 - Adjust the `change y by (4)` value

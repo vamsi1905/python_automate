@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mittens the Math Cat 🐱</title>
+  <title>Mittens the Math Cat</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐱</text></svg>" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -28,7 +29,7 @@
 
     <!-- ── Cat character ── -->
     <div class="cat-stage" id="catStage">
-      <div class="cat" id="cat">
+      <div class="cat" id="cat" aria-hidden="true">
         <div class="cat-face">
           <div class="ears">
             <div class="ear left"></div>
@@ -68,38 +69,51 @@
     </div>
 
     <!-- ── Big math question display ── -->
-    <div class="question-box" id="questionBox">
+    <div class="question-box" id="questionBox" aria-live="polite">
       <span id="questionText">Press Start to play!</span>
     </div>
 
     <!-- ── Answer / status area ── -->
     <div class="answer-area">
-      <div class="mic-ring" id="micRing">
+      <div class="mic-ring" id="micRing" aria-hidden="true">
         <div class="mic-icon" id="micIcon">🎤</div>
       </div>
-      <div class="status-msg" id="statusMsg">Ready when you are!</div>
+      <div class="status-msg" id="statusMsg" role="status">Ready when you are!</div>
       <div class="heard-box" id="heardBox" hidden>
-        I heard: <strong id="heardText">—</strong>
+        <span id="heardLabel">I heard:</span> <strong id="heardText"></strong>
       </div>
+      <form class="answer-form" id="answerForm" hidden autocomplete="off">
+        <label for="answerInput">Type your answer</label>
+        <input id="answerInput" type="text" inputmode="numeric" maxlength="30" disabled />
+        <button class="btn primary" id="answerBtn" type="submit" disabled>Answer</button>
+      </form>
     </div>
 
     <!-- ── Controls ── -->
     <div class="controls">
-      <button class="btn primary" id="startBtn" onclick="startQuiz()">Start Quiz</button>
-      <button class="btn secondary" id="settingsBtn" onclick="toggleSettings()">Settings ⚙️</button>
+      <button class="btn primary" id="startBtn">Start Quiz</button>
+      <button class="btn secondary" id="settingsBtn" aria-expanded="false" aria-controls="settingsPanel">Settings ⚙️</button>
     </div>
+
+    <p class="mic-note" id="micNote">
+      Grown-ups: when a child speaks, the browser may send the sound to its maker's
+      speech service. Turn the microphone off in Settings to keep every answer on this device.
+    </p>
 
     <!-- ── Settings panel ── -->
     <div class="settings-panel" id="settingsPanel" hidden>
       <h3>Settings</h3>
-      <label>
-        Operations:
+      <fieldset>
+        <legend>Operations:</legend>
         <span class="checkbox-group">
           <label><input type="checkbox" id="opAdd" checked /> Addition (+)</label>
           <label><input type="checkbox" id="opSub" /> Subtraction (−)</label>
           <label><input type="checkbox" id="opMul" /> Multiplication (×)</label>
         </span>
-      </label>
+      </fieldset>
+      <span class="checkbox-group">
+        <label><input type="checkbox" id="useMic" checked /> Answer with the microphone</label>
+      </span>
       <label>
         Max number: <input type="number" id="maxNum" value="10" min="5" max="50" />
       </label>
@@ -108,7 +122,7 @@
       </label>
       <label>
         Voice speed:
-        <input type="range" id="voiceRate" min="0.6" max="1.2" step="0.1" value="0.85" />
+        <input type="range" id="voiceRate" min="0.6" max="1.2" step="0.05" value="0.85" />
         <span id="voiceRateLabel">0.85</span>
       </label>
       <label>
@@ -123,6 +137,7 @@
 
   </div><!-- /card -->
 
+  <script src="quiz-core.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

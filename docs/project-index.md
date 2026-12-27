@@ -30,15 +30,27 @@ scratch-games/
 │   │   └── tutorial.md
 │   ├── 04-clicker-game/
 │   │   └── tutorial.md
-│   └── 05-pong-game/
-│       └── tutorial.md
+│   ├── 05-pong-game/
+│   │   └── tutorial.md
+│   └── 06-voice-math-quiz/           # Browser app
+│       ├── index.html                # Open this to play
+│       ├── quiz-core.js              # Questions and answer checking
+│       ├── app.js                    # Speech, buttons and animation
+│       ├── style.css
+│       └── README.md
 ├── lesson-plans/                      # For educators
 │   ├── curriculum-guide.md           # Full curriculum
-│   └── lesson-01-chase-game.md       # Sample lesson plan
+│   ├── lesson-01-chase-game.md
+│   ├── lesson-02-catch-game.md
+│   ├── lesson-03-maze-game.md
+│   ├── lesson-04-clicker-game.md
+│   ├── lesson-05-pong-game.md
+│   └── lesson-06-voice-math-quiz.md
 ├── scripts/                           # Python helper tools
 │   ├── README.md                     # Scripts documentation
 │   ├── menu.py                       # Interactive menu
 │   └── progress_tracker.py           # Student tracking
+├── tests/                             # Checks for the scripts and quiz
 ├── docs/                              # Additional documentation
 │   ├── getting-started.md            # Beginner guide
 │   └── project-index.md              # This file!
@@ -79,6 +91,13 @@ scratch-games/
 - **Time:** 60-90 minutes
 - **Concepts:** Physics, AI, competitive gameplay
 
+### 6. Mittens the Math Cat
+**File:** `games/06-voice-math-quiz/index.html`
+- **Level:** All levels
+- **Time:** 5-10 minutes to play, 50-75 minutes with the lesson
+- **Concepts:** Asking questions, random numbers, checking answers, speech recognition
+- **Guide:** `games/06-voice-math-quiz/README.md`
+
 ## Lesson Plans
 
 ### Curriculum Guide
@@ -93,19 +112,21 @@ Contains:
 - Extension activities
 - Parent communication templates
 
-### Sample Lesson Plan
-**File:** `lesson-plans/lesson-01-chase-game.md`
+### One Plan per Game
+- [Lesson 1: Chase Game](../lesson-plans/lesson-01-chase-game.md)
+- [Lesson 2: Catch Game](../lesson-plans/lesson-02-catch-game.md)
+- [Lesson 3: Maze Game](../lesson-plans/lesson-03-maze-game.md)
+- [Lesson 4: Clicker Game](../lesson-plans/lesson-04-clicker-game.md)
+- [Lesson 5: Pong Game](../lesson-plans/lesson-05-pong-game.md)
+- [Lesson 6: Voice Math Quiz](../lesson-plans/lesson-06-voice-math-quiz.md)
 
-Includes:
-- 45-90 minute lesson structure
+Each includes:
+- Timed lesson structure
 - Learning objectives
 - Step-by-step teaching guide
 - Formative/summative assessment
 - Common challenges and solutions
 - Differentiation strategies
-
-### Creating More Lesson Plans
-Educators can use the sample lesson plan as a template for the other games.
 
 ## Python Scripts
 
@@ -278,7 +299,7 @@ This curriculum is designed for:
 - Share creative extensions
 
 ### Educator Contributions
-- Create lesson plans for other games
+- Suggest changes to the lesson plans
 - Share classroom experiences
 - Develop assessment rubrics
 
@@ -291,6 +312,7 @@ If you're looking for specific content:
 - **Level Design:** Maze Game
 - **Math/Economy:** Clicker Game
 - **Physics/AI:** Pong Game
+- **Questions/Speech:** Mittens the Math Cat
 - **Lesson Planning:** Curriculum Guide
 - **Assessment:** Lesson Plans
 - **Certificates:** Python Scripts
@@ -302,6 +324,7 @@ If you're looking for specific content:
 |--------------|----------|
 | Start learning | `docs/getting-started.md` |
 | Make first game | `games/01-chase-game/tutorial.md` |
+| Play the math quiz | `games/06-voice-math-quiz/index.html` |
 | Plan curriculum | `lesson-plans/curriculum-guide.md` |
 | Track students | `scripts/progress_tracker.py` |
 | Generate certificate | `scripts/menu.py` |

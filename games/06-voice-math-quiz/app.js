@@ -1,7 +1,7 @@
 /* ─────────────────────────────────────────────
    Mittens the Math Cat — Voice Quiz App
    Uses: Web Speech API (SpeechSynthesis + SpeechRecognition)
-   No API keys · No installs · Works offline in Chrome
+   Quiz logic lives in quiz-core.js. No API keys, no installs.
    ───────────────────────────────────────────── */
 
 "use strict";
@@ -13,10 +13,14 @@ const state = {
   questionIndex: 0,
   totalQuestions: 10,
   currentQuestion: null,   // { a, b, op, answer, text, spoken }
-  quizActive: false,
-  listening: false,
   speaking: false,
+  micBlocked: false,       // the browser refused or cannot reach the microphone
 };
+
+// Each quiz gets its own run object. Pressing Restart cancels the old one,
+// so two quizzes can never talk over each other.
+let run = null;
+class Cancelled extends Error {}
 
 // ── DOM refs ──────────────────────────────────
 const $  = id => document.getElementById(id);
@@ -38,19 +42,9 @@ const mouthInner = $("mouthInner");
 const eyeL       = $("eyeL");
 const eyeR       = $("eyeR");
 const confettiLayer = $("confettiLayer");
-
-// ── Number-word map ───────────────────────────
-const WORD_TO_NUM = {
-  zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,
-  ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,
-  seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,
-  fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,hundred:100,
-  // common kid mis-pronunciations
-  won:1, to:2, too:2, fore:4, ate:8, nein:9, fife:5,
-  "twenty-one":21,"twenty-two":22,"twenty-three":23,"twenty-four":24,
-  "twenty-five":25,"twenty-six":26,"twenty-seven":27,"twenty-eight":28,
-  "twenty-nine":29,
-};
+const answerForm = $("answerForm");
+const answerInput = $("answerInput");
+const { parseAnswer, cleanSettings, makeQuestion, buildHint } = window.QuizCore;
 
 // ── Speech Synthesis ──────────────────────────
 const synth = window.speechSynthesis;
@@ -59,8 +53,10 @@ let voices  = [];
 function loadVoices() {
   voices = synth.getVoices();
 }
-synth.onvoiceschanged = loadVoices;
-loadVoices();
+if (synth) {
+  synth.onvoiceschanged = loadVoices;
+  loadVoices();
+}
 
 function pickVoice() {
   // Prefer female English voices for friendly tutor feel
@@ -79,240 +75,234 @@ function speak(text, opts = {}) {
     if (!synth) { resolve(); return; }
     synth.cancel();
     const utter = new SpeechSynthesisUtterance(text);
-    const rate  = parseFloat($("voiceRate")?.value  ?? 0.85);
-    const pitch = parseFloat($("voicePitch")?.value ?? 1.3);
-    utter.rate  = opts.rate  ?? rate;
-    utter.pitch = opts.pitch ?? pitch;
-    utter.volume = 1;
+    utter.rate  = opts.rate  ?? parseFloat($("voiceRate").value);
+    utter.pitch = opts.pitch ?? parseFloat($("voicePitch").value);
     const v = pickVoice();
     if (v) utter.voice = v;
 
-    utter.onstart = () => {
-      state.speaking = true;
-      catSpeaking(true);
-    };
-    utter.onend = utter.onerror = () => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(guard);
       state.speaking = false;
       catSpeaking(false);
       resolve();
     };
+    // Some devices have no voices and never report an end. Move on anyway.
+    let guard = setTimeout(() => { synth.cancel(); finish(); }, 2500);
+    utter.onstart = () => {
+      if (settled) return;
+      clearTimeout(guard);
+      guard = setTimeout(() => { synth.cancel(); finish(); }, 4000 + text.length * 150);
+      state.speaking = true;
+      catSpeaking(true);
+    };
+    utter.onend = utter.onerror = finish;
     synth.speak(utter);
   });
 }
 
-// ── Speech Recognition ────────────────────────
+// ── Getting an answer: microphone, keyboard or both ──
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-let recognizer = null;
+const LISTEN_MS = 8000;
 
-function buildRecognizer() {
-  if (!SpeechRecognition) return null;
-  const r = new SpeechRecognition();
-  r.continuous      = false;
-  r.interimResults  = false;
-  r.lang            = "en-US";
-  r.maxAlternatives = 5;
-  return r;
+function canListen() {
+  return Boolean(SpeechRecognition) && !state.micBlocked && $("useMic").checked;
 }
 
-function listenForAnswer() {
-  return new Promise((resolve) => {
-    if (!SpeechRecognition) {
-      // Fallback: typed input
-      const ans = prompt("(Mic not available) Type your answer:");
-      resolve(ans ? ans.trim() : "");
+/* Resolves with { raw, typed }. raw is a list of guesses, best first, and is
+   empty when nothing was heard. The typed box is always open; without a
+   microphone there is no time limit. */
+function getAnswer(me) {
+  return new Promise((resolve, reject) => {
+    let recognizer = null;
+    let timer = null;
+    let settled = false;
+
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      answerForm.onsubmit = null;
+      answerInput.disabled = $("answerBtn").disabled = true;
+      me.cancel = null;
+      setListening(false);
+      if (recognizer) {
+        recognizer.onresult = recognizer.onerror = recognizer.onend = null;
+        try { recognizer.abort(); } catch { /* already stopped */ }
+      }
+      if (result) resolve(result); else reject(new Cancelled());
+    };
+    me.cancel = () => finish(null);
+
+    answerInput.value = "";
+    answerInput.disabled = $("answerBtn").disabled = false;
+    // On a phone, focusing opens the keyboard over the cat, so only do it
+    // there when typing is the only way to answer.
+    if (!canListen() || window.matchMedia("(pointer: fine)").matches) {
+      answerInput.focus({ preventScroll: true });
+    }
+    answerForm.onsubmit = (e) => {
+      e.preventDefault();
+      const text = answerInput.value.trim();
+      if (text) finish({ raw: [text], typed: true });
+    };
+
+    const typeOnly = (message) => {
+      clearTimeout(timer);
+      setListening(false);
+      setStatus(message);
+      setBubble("Type your answer below!");
+    };
+
+    if (!canListen()) {
+      typeOnly("Type your answer, then press Enter.");
       return;
     }
 
-    recognizer = buildRecognizer();
-    setListening(true);
-
-    let finished = false;
-    const done = (result) => {
-      if (finished) return;
-      finished = true;
-      setListening(false);
-      recognizer.stop();
-      resolve(result);
+    const heardNothing = () => {
+      // Do not interrupt a child who is part-way through typing.
+      if (answerInput.value.trim()) typeOnly("Finish typing, then press Enter.");
+      else finish({ raw: [], typed: false });
     };
 
-    // Auto-timeout after 7 seconds
-    const timeout = setTimeout(() => done(""), 7000);
-
+    recognizer = new SpeechRecognition();
+    recognizer.lang = "en-US";
+    recognizer.interimResults = false;
+    recognizer.maxAlternatives = 5;
     recognizer.onresult = (e) => {
-      clearTimeout(timeout);
-      // Collect all alternatives across results
-      const candidates = [];
-      for (let ri = 0; ri < e.results.length; ri++) {
-        for (let ai = 0; ai < e.results[ri].length; ai++) {
-          candidates.push(e.results[ri][ai].transcript.toLowerCase().trim());
-        }
+      const guesses = [];
+      for (const result of e.results) {
+        for (const guess of result) guesses.push(guess.transcript.trim());
       }
-      done(candidates.join("|"));
+      finish({ raw: guesses, typed: false });
     };
-
+    const micFailed = () => {
+      state.micBlocked = true;
+      recognizer.onend = null;
+      typeOnly("The microphone is not working, so type your answer.");
+    };
+    const startedAt = Date.now();
+    let silence = false;
     recognizer.onerror = (e) => {
-      clearTimeout(timeout);
-      console.warn("STT error:", e.error);
-      done("");
+      if (e.error === "no-speech") silence = true; // onend follows
+      else if (e.error !== "aborted") micFailed();
     };
-
     recognizer.onend = () => {
-      clearTimeout(timeout);
-      done("");
+      // Some browsers offer speech recognition but give up at once. That is
+      // a broken microphone, and must not cost the child the question.
+      if (!silence && Date.now() - startedAt < 2000) micFailed();
+      else heardNothing();
     };
-
-    try { recognizer.start(); }
-    catch(e) { done(""); }
+    timer = setTimeout(heardNothing, LISTEN_MS);
+    setListening(true);
+    try {
+      recognizer.start();
+    } catch {
+      micFailed();
+    }
   });
 }
 
-// ── Parse spoken answer ───────────────────────
-function parseAnswer(raw) {
-  if (!raw) return null;
-
-  // Try each candidate (separated by |)
-  for (const candidate of raw.split("|")) {
-    const n = trySingleCandidate(candidate);
-    if (n !== null) return n;
-  }
-  return null;
-}
-
-function trySingleCandidate(text) {
-  text = text.trim().toLowerCase()
-    .replace(/[^a-z0-9\s\-]/g, "")
-    .replace(/\s+/g, " ");
-
-  // Direct number
-  const direct = parseInt(text, 10);
-  if (!isNaN(direct)) return direct;
-
-  // Single word
-  if (WORD_TO_NUM[text] !== undefined) return WORD_TO_NUM[text];
-
-  // Compound: "twenty seven" → 27
-  const words = text.split(/[\s\-]+/);
-  if (words.length === 2) {
-    const tens = WORD_TO_NUM[words[0]];
-    const ones = WORD_TO_NUM[words[1]];
-    if (tens !== undefined && ones !== undefined && tens >= 20 && ones < 10) {
-      return tens + ones;
-    }
-  }
-
-  // "the answer is 7" → extract number
-  const numMatch = text.match(/\d+/);
-  if (numMatch) return parseInt(numMatch[0], 10);
-
-  return null;
-}
-
-// ── Question generation ───────────────────────
-function makeQuestion() {
-  const max  = parseInt($("maxNum")?.value ?? 10);
-  const ops  = [];
-  if ($("opAdd")?.checked !== false) ops.push("+");
-  if ($("opSub")?.checked)           ops.push("-");
-  if ($("opMul")?.checked)           ops.push("*");
-  if (ops.length === 0) ops.push("+");
-
-  const op = ops[Math.floor(Math.random() * ops.length)];
-  let a, b;
-
-  if (op === "+") {
-    a = randInt(1, max);
-    b = randInt(1, max);
-  } else if (op === "-") {
-    a = randInt(2, max);
-    b = randInt(1, a);
-  } else {
-    a = randInt(2, Math.min(max, 12));
-    b = randInt(2, Math.min(max, 12));
-  }
-
-  const answer = op === "+" ? a + b : op === "-" ? a - b : a * b;
-  const sym    = op === "*" ? "×" : op === "-" ? "−" : "+";
-  const text   = `${a} ${sym} ${b} = ?`;
-
-  // Spoken version avoids symbols kids might not know
-  const opWord = op === "+" ? "plus" : op === "-" ? "minus" : "times";
-  const spoken = `What is ${a} ${opWord} ${b}?`;
-
-  return { a, b, op, answer, text, spoken };
-}
-
-function randInt(min, max) {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
 // ── Quiz flow ─────────────────────────────────
+function readSettings() {
+  const ops = [];
+  if ($("opAdd").checked) ops.push("+");
+  if ($("opSub").checked) ops.push("-");
+  if ($("opMul").checked) ops.push("*");
+  const clean = cleanSettings({ ops, max: $("maxNum").value, count: $("qCount").value });
+  // Show the values really in use.
+  $("maxNum").value = clean.max;
+  $("qCount").value = clean.count;
+  $("opAdd").checked = clean.ops.includes("+");
+  return clean;
+}
+
+// Waits for a step, then stops here if Restart was pressed meanwhile.
+async function step(me, promise) {
+  const value = await promise;
+  if (me !== run) throw new Cancelled();
+  return value;
+}
+
 async function startQuiz() {
-  state.score         = 0;
-  state.streak        = 0;
+  const old = run;
+  const me = { cancel: null, settings: readSettings() };
+  run = me;
+  old?.cancel?.();
+  synth?.cancel();
+
+  state.score = 0;
+  state.streak = 0;
   state.questionIndex = 0;
-  state.totalQuestions = parseInt($("qCount")?.value ?? 10);
-  state.quizActive    = true;
+  state.currentQuestion = null;
+  state.totalQuestions = me.settings.count;
 
   updateScoreBar();
   qtotalEl.textContent = state.totalQuestions;
   startBtn.textContent = "Restart";
   $("settingsBtn").disabled = true;
+  $("settingsPanel").hidden = true;
+  $("settingsBtn").setAttribute("aria-expanded", "false");
+  answerForm.hidden = false;
+  answerInput.value = "";
+  answerInput.disabled = $("answerBtn").disabled = true;
   heardBox.hidden = true;
+  setMouth("");
+  setEyes("normal");
+  showQuestion("Get ready!");
+  setStatus("");
 
-  catAnimate("bounce");
-  await speak(`Hi! I'm Mittens your math cat! Let's do ${state.totalQuestions} questions. Are you ready? Here we go!`);
-
-  while (state.quizActive && state.questionIndex < state.totalQuestions) {
-    await runQuestion();
-  }
-
-  if (state.quizActive) {
-    await endQuiz();
+  try {
+    catAnimate("bounce");
+    setBubble("Here we go!");
+    await step(me, speak(`Hi! I'm Mittens your math cat! Let's do ${state.totalQuestions} questions. Here we go!`));
+    while (state.questionIndex < state.totalQuestions) await runQuestion(me);
+    await endQuiz(me);
+  } catch (e) {
+    if (!(e instanceof Cancelled)) throw e;
   }
 }
 
-async function runQuestion() {
+async function runQuestion(me) {
   state.questionIndex++;
-  state.currentQuestion = makeQuestion();
-  const q = state.currentQuestion;
-
-  // Display question
+  const q = makeQuestion(me.settings, state.currentQuestion);
+  state.currentQuestion = q;
   updateScoreBar();
   showQuestion(q.text);
   setBubble("Think carefully…");
-  catAnimate("thinking");
-
-  // Speak question
-  await speak(q.spoken);
-
-  // Show mic and listen
-  setStatus("Listening… say your answer!");
-  setBubble("I'm listening! 👂");
+  setStatus("");
   heardBox.hidden = true;
+  catAnimate("thinking");
+  await step(me, speak(q.spoken));
 
-  const raw = await listenForAnswer();
-  const parsed = parseAnswer(raw);
-
-  // Show what was heard
-  if (raw) {
-    heardBox.hidden = false;
-    heardText.textContent = raw.split("|")[0]; // show best guess
+  let reply = await step(me, getAnswer(me));
+  let parsed = parseAnswer(reply.raw);
+  if (parsed === null) {
+    // One more go before the answer is given away.
+    showHeard(reply);
+    setBubble("Try once more. You can say it or type it.");
+    await step(me, speak("I didn't catch a number. Try once more!"));
+    reply = await step(me, getAnswer(me));
+    parsed = parseAnswer(reply.raw);
   }
+  showHeard(reply);
 
-  await checkAnswer(parsed, q);
+  if (parsed === q.answer) await handleCorrect(me);
+  else if (parsed === null) await handleNoAnswer(me, q);
+  else await handleWrong(me, parsed, q);
 }
 
-async function checkAnswer(parsed, q) {
-  if (parsed === q.answer) {
-    await handleCorrect(q);
-  } else if (parsed === null) {
-    await handleNoAnswer(q);
-  } else {
-    await handleWrong(parsed, q);
+function showHeard({ raw, typed }) {
+  heardBox.hidden = raw.length === 0;
+  if (raw.length) {
+    $("heardLabel").textContent = typed ? "You typed:" : "I heard:";
+    heardText.textContent = raw[0];
   }
 }
 
-async function handleCorrect(q) {
+async function handleCorrect(me) {
   state.score++;
   state.streak++;
   updateScoreBar();
@@ -342,17 +332,17 @@ async function handleCorrect(q) {
 
   if (state.streak >= 5) {
     catAnimate("dance");
-    await speak(`${praise} ${streakMsg} Meow meow meow!`, { pitch: 1.8 });
+    await step(me, speak(`${praise} ${streakMsg} Meow meow meow!`, { pitch: 1.8 }));
   } else {
-    await speak(praise);
+    await step(me, speak(praise));
   }
 
-  await pause(500);
+  await step(me, pause(500));
   setMouth("");
   setEyes("normal");
 }
 
-async function handleWrong(parsed, q) {
+async function handleWrong(me, parsed, q) {
   state.streak = 0;
   updateScoreBar();
 
@@ -362,48 +352,35 @@ async function handleWrong(parsed, q) {
   const oops = randomFrom([
     `Hmm, not quite. ${hint}`,
     `Good try! ${hint}`,
-    `Almost! ${hint}`,
     `Not this time! ${hint}`,
   ]);
 
-  setBubble(`Try again! ${hint}`);
-  setStatus(`You said ${parsed}. The answer was ${q.answer}.`);
-  heardBox.hidden = false;
-  heardText.textContent = String(parsed);
+  setBubble(hint);
+  setStatus(`You said ${parsed}. The answer is ${q.answer}.`);
 
-  await speak(oops);
-  await pause(600);
+  await step(me, speak(oops));
+  await step(me, pause(600));
 }
 
-async function handleNoAnswer(q) {
+async function handleNoAnswer(me, q) {
   state.streak = 0;
   updateScoreBar();
 
-  const prompt = randomFrom([
-    "I didn't quite catch that. That's okay! The answer was…",
-    "Hmm, I couldn't hear. No worries! The answer is…",
-    "Take your time! The answer was…",
+  const lead = randomFrom([
+    "I didn't quite catch that. That's okay! The answer is",
+    "Hmm, I couldn't hear a number. No worries! The answer is",
   ]);
 
-  setBubble(`The answer was ${q.answer}. You'll get the next one!`);
-  setStatus("Couldn't hear the answer.");
-  await speak(`${prompt} ${q.answer}. Keep going, you're doing great!`);
-  await pause(600);
+  setBubble(`The answer is ${q.answer}. You'll get the next one!`);
+  setStatus("No number heard this time.");
+  await step(me, speak(`${lead} ${q.answer}. Let's try the next one!`));
+  await step(me, pause(600));
 }
 
-function buildHint(q) {
-  if (q.op === "+") {
-    return `Try counting up ${q.b} from ${q.a}. The answer is ${q.answer}.`;
-  } else if (q.op === "-") {
-    return `Start at ${q.a} and count back ${q.b}. The answer is ${q.answer}.`;
-  } else {
-    return `${q.a} groups of ${q.b} equals ${q.answer}.`;
-  }
-}
-
-async function endQuiz() {
-  state.quizActive = false;
+async function endQuiz(me) {
   $("settingsBtn").disabled = false;
+  answerForm.hidden = true;
+  startBtn.textContent = "Play Again!";
 
   const pct = Math.round((state.score / state.totalQuestions) * 100);
   const perfect = state.score === state.totalQuestions;
@@ -421,9 +398,8 @@ async function endQuiz() {
 
   showQuestion(`${state.score} / ${state.totalQuestions} 🌟`);
   setBubble(msg);
-  setStatus("Quiz complete! Press Start to play again.");
-  await speak(msg);
-  startBtn.textContent = "Play Again!";
+  setStatus("Quiz complete! Press Play Again for another round.");
+  await step(me, speak(msg));
 }
 
 // ── Cat animations ────────────────────────────
@@ -480,11 +456,13 @@ function setStatus(text) {
 }
 
 function setListening(on) {
-  state.listening = on;
   micRing.classList.toggle("listening", on);
   micIcon.textContent = on ? "🔴" : "🎤";
-  setStatus(on ? "Listening… say your answer!" : "Processing…");
-  setBubble(on ? "I'm listening! 👂" : "Hmm, let me think…");
+  micRing.hidden = !canListen();
+  if (on) {
+    setStatus("Listening… say your answer, or type it!");
+    setBubble("I'm listening! 👂");
+  }
 }
 
 function updateScoreBar() {
@@ -535,7 +513,10 @@ buildStars();
 function toggleSettings() {
   const panel = $("settingsPanel");
   panel.hidden = !panel.hidden;
+  $("settingsBtn").setAttribute("aria-expanded", String(!panel.hidden));
 }
+$("settingsBtn").addEventListener("click", toggleSettings);
+startBtn.addEventListener("click", startQuiz);
 
 // ── Settings live labels ──────────────────────
 $("voiceRate")?.addEventListener("input", e => {
@@ -543,13 +524,6 @@ $("voiceRate")?.addEventListener("input", e => {
 });
 $("voicePitch")?.addEventListener("input", e => {
   $("voicePitchLabel").textContent = e.target.value;
-});
-
-// ── Mic ring click (manual listen trigger) ────
-micRing.addEventListener("click", () => {
-  if (!state.quizActive && !state.listening) {
-    speak("Press Start to begin the quiz!");
-  }
 });
 
 // ── Utility ───────────────────────────────────
@@ -561,12 +535,19 @@ function pause(ms) {
   return new Promise(r => setTimeout(r, ms));
 }
 
-// ── Browser compatibility check ───────────────
-window.addEventListener("DOMContentLoaded", () => {
-  if (!SpeechRecognition) {
-    setBubble("For best experience, please use Chrome or Edge! 🌐");
-    setStatus("Voice input not supported in this browser. Use Chrome.");
-  } else {
+// ── First screen ──────────────────────────────
+function showMicState() {
+  micRing.hidden = !canListen();
+  $("useMic").disabled = !SpeechRecognition;
+  $("micNote").hidden = !canListen();
+  if (SpeechRecognition) {
     setBubble("Press Start and let's learn math together! 🐾");
+    setStatus("Ready when you are!");
+  } else {
+    $("useMic").checked = false;
+    setBubble("Press Start! I'll ask, and you type the answer. 🐾");
+    setStatus("This browser cannot listen, so answers are typed.");
   }
-});
+}
+$("useMic").addEventListener("change", () => { state.micBlocked = false; showMicState(); });
+showMicState();

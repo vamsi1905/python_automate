@@ -41,7 +41,7 @@ A "Cookie Clicker" style game where:
 3. **Add Sprites**
    - Add a large cookie sprite (or paint a circle)
    - Name it "Cookie"
-   - Make it big (size 200%)
+   - Make it big (paint it large; the code sets its size to 100%)
    - Position at x: -80, y: 40
 
 ### Part 2: Basic Clicking
@@ -55,9 +55,7 @@ set [Per Click v] to [1]
 set [Per Second v] to [0]
 set [Cursors v] to [0]
 set [Cursor Cost v] to [10]
-forever
-  set size to (100) %
-end
+set size to (100) %
 ```
 
 2. **Add click detection:**
@@ -92,7 +90,7 @@ set size to (100) %
 When [green flag] clicked
 set [Upgrade Cost v] to [10]
 forever
-  if <(Cookies) > (Upgrade Cost)> then
+  if <not <(Cookies) < (Upgrade Cost)>> then
     set [brightness v] effect to (20)
   else
     set [brightness v] effect to (-30)
@@ -106,7 +104,7 @@ end
 
 ```
 When this sprite clicked
-if <(Cookies) > (Upgrade Cost)> then
+if <not <(Cookies) < (Upgrade Cost)>> then
   change [Cookies v] by ((Upgrade Cost) * (-1))
   change [Per Click v] by (1)
   set [Upgrade Cost v] to ((Upgrade Cost) * (2))
@@ -116,6 +114,7 @@ end
 
 **What This Does:**
 - Shows button brighter when you can afford it
+- "Not less than" means equal is enough: 10 cookies buys a 10-cookie upgrade
 - Clicking subtracts cookies (cost)
 - Increases Per Click by 1
 - Doubles the cost for next upgrade
@@ -160,7 +159,7 @@ This shows: "Click +1 (10)" above the button!
 When [green flag] clicked
 forever
   say (join (join [Cursor (] (Cursor Cost)) [)])
-  if <(Cookies) > (Cursor Cost)> then
+  if <not <(Cookies) < (Cursor Cost)>> then
     set [brightness v] effect to (20)
   else
     set [brightness v] effect to (-30)
@@ -172,7 +171,7 @@ end
 
 ```
 When this sprite clicked
-if <(Cookies) > (Cursor Cost)> then
+if <not <(Cookies) < (Cursor Cost)>> then
   change [Cookies v] by ((Cursor Cost) * (-1))
   change [Cursors v] by (1)
   set [Cursor Cost v] to ((Cursor Cost) * (1.5))
@@ -242,7 +241,7 @@ set [Grandma Cost v] to [100]
 set [Grandmas v] to [0]
 forever
   say (join (join [Grandma (] (Grandma Cost)) [)])
-  if <(Cookies) > (Grandma Cost)> then
+  if <not <(Cookies) < (Grandma Cost)>> then
     set [brightness v] effect to (20)
   else
     set [brightness v] effect to (-30)
@@ -252,7 +251,7 @@ end
 
 ```
 When this sprite clicked
-if <(Cookies) > (Grandma Cost)> then
+if <not <(Cookies) < (Grandma Cost)>> then
   change [Cookies v] by ((Grandma Cost) * (-1))
   change [Grandmas v] by (1)
   set [Grandma Cost v] to ((Grandma Cost) * (1.5))
@@ -282,7 +281,7 @@ set [Upgrade Cost v] to [10]
 ### Cookie Sprite
 - Main clicker
 - Handles passive generation
-- 2 scripts total
+- 3 scripts total
 
 ### UpgradeClick Sprite
 - Increases Per Click
@@ -367,7 +366,7 @@ end
 
 **Can't buy upgrades?**
 - Check that cost variable names match exactly
-- Ensure `if <(Cookies) > (Cost)>` comparison is correct
+- Ensure `if <not <(Cookies) < (Cost)>>` comparison is correct
 
 **Per Second not working?**
 - Make sure wait (1) seconds is BEFORE change Cookies

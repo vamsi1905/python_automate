@@ -1,63 +1,43 @@
-# 🐱 Mittens the Math Cat — Voice Quiz
+# Mittens the Math Cat
 
-An interactive voice-powered math quiz featuring Mittens, a friendly animated cat tutor. Kids hear questions spoken aloud, answer out loud, and get instant spoken praise with confetti celebrations.
+A math quiz with a talking cat. Mittens reads each question aloud; children answer by voice or by typing.
 
 ## How to Play
 
-1. Open `index.html` in **Chrome** or **Edge** (required for voice input)
-2. Allow microphone access when prompted
-3. Click **Start Quiz**
-4. Listen to Mittens ask a math question
-5. **Say your answer out loud** when the mic turns red
-6. Get instant feedback — Mittens celebrates correct answers!
+1. Open `index.html` in any modern browser
+2. Click **Start Quiz**
+3. Listen to the question, then say the answer or type it and press Enter
+4. In Chrome or Edge, allow the microphone when asked. Without one, typing works just as well
 
-## Features
+If Mittens hears no number, the child gets a second go before the answer is given.
 
-- **Full voice I/O** — questions spoken, answers heard (Web Speech API)
-- **Cute animated cat** — bounces, dances, shakes, and wags its tail
-- **Speech bubble** — Mittens reacts in real time
-- **Confetti bursts** — big celebrations for correct answers
-- **Streak tracking** — extra excitement for 3+ and 5+ in a row
-- **Smart number parsing** — understands "seven", "twenty four", etc.
-- **Gentle hints** — wrong answers get a helpful tip, not just "wrong!"
-- **Settings panel**:
-  - Toggle Addition / Subtraction / Multiplication
-  - Adjust max number (5–50)
-  - Change questions per round (5–20)
-  - Fine-tune voice speed and pitch
+## For Grown-ups: What Happens to a Child's Voice
 
-## Browser Requirements
+The quiz has no server, no account and no tracking. It saves nothing.
 
-| Browser | Voice Input | Voice Output |
-|---------|-------------|--------------|
-| Chrome  | ✅ Full support | ✅ |
-| Edge    | ✅ Full support | ✅ |
-| Firefox | ❌ (no SpeechRecognition) | ✅ |
-| Safari  | ⚠️ Limited | ✅ |
+Speech recognition is the exception, because the browser does it. **Chrome normally sends the recording to Google to turn it into text**, so voice answers also need an internet connection. To keep every answer on the device, open **Settings** and turn off **Answer with the microphone**, or refuse the microphone when the browser asks.
 
-**Best experience: Chrome on a laptop or Chromebook.**
+## Browsers
 
-## Technical Stack
+| Browser | Voice answers | Typed answers | Mittens speaks |
+|---------|---------------|---------------|----------------|
+| Chrome, Edge | Yes | Yes | Yes |
+| Safari | Varies | Yes | Yes |
+| Firefox | No | Yes | Yes |
 
-- Pure HTML / CSS / JavaScript — zero dependencies
-- **SpeechSynthesis API** — text-to-speech (Mittens' voice)
-- **SpeechRecognition API** — speech-to-text (child's answer)
-- No server required — open the file directly
-- No API keys, no cost, works offline in Chrome
+## Settings
 
-## Customisation Tips
+- Addition, subtraction, multiplication
+- Largest number (5 to 50; multiplication stops at 12 x 12)
+- Questions per round (5 to 20)
+- Voice speed and pitch
+- Microphone on or off
 
-- **Change voice**: Edit `WORD_TO_NUM` in `app.js` to add more pronunciations
-- **Add operations**: Extend the `makeQuestion()` function for division etc.
-- **Cat name**: Search/replace "Mittens" in `app.js` and `index.html`
-- **Colour theme**: Edit CSS variables at the top of `style.css`
+## Files
 
-## File Structure
+- `index.html`: the page
+- `quiz-core.js`: questions, and turning "twenty four" into 24
+- `app.js`: speech, buttons and animation
+- `style.css`: colours, layout and the cat
 
-```
-06-voice-math-quiz/
-├── index.html   — Main app shell and cat character HTML
-├── style.css    — All styling + cat animations
-├── app.js       — Quiz logic, speech I/O, number parsing
-└── README.md    — This file
-```
+To add another way of saying a number, edit `SOUNDS_LIKE` in `quiz-core.js`, then run `node --test tests/quiz-core.test.js` from the project folder.

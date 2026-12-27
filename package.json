@@ -1,0 +1,10 @@
+{
+  "name": "scratch-games-for-kids-tests",
+  "private": true,
+  "description": "Only needed to test the voice quiz. Playing it needs no install.",
+  "scripts": {
+    "test": "node --test tests/quiz-core.test.js",
+    "test:page": "playwright test"
+  },
+  "devDependencies": { "@playwright/test": "1.63.0" }
+}

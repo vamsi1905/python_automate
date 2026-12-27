@@ -29,7 +29,7 @@ Track student progress through the games:
 python3 scripts/progress_tracker.py
 ```
 
-Data is saved in `student_progress.json` and persists between runs.
+Data is saved in `student_progress.json` and persists between runs. It holds students' names, so git ignores it; do not share it.
 
 ## Requirements
 
